@@ -4,91 +4,140 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>QRMetrics</title>
-  <meta name="description" content="Benchmark barcode decoding across reproducible preprocessing configurations.">
+  <meta name="description" content="Check why a barcode does or does not decode: module size, sharpness, contrast and decode tests.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <header>
-    <div><span class="eyebrow">BARCODE PIPELINE BENCHMARK · ZXING-C++ ENGINE</span><h1>QRMetrics</h1></div>
+    <div><span class="eyebrow">BARCODE QUALITY CHECK</span><h1>QRMetrics</h1></div>
     <div class="reader-controls">
+      <button id="standardBtn" class="tool" type="button" title="Choose or edit the standard every region is judged against">Standard: <b id="standardName">Auto</b></button>
+      <details id="libPicker" class="lib-picker">
+        <summary class="tool" title="Choose which decoder libraries each run uses">Libraries: <b id="libSummary">ZXing-C++</b></summary>
+        <div class="lib-list"><p class="muted">Every chosen library runs the same tests, so you can compare them.</p><div id="libList"></div></div>
+      </details>
+      <label class="format-control compact" title="How the region is turned before decoding">Turns
+        <select id="orientationSelect">
+          <option value="all">4 rotations (0/90/180/270°)</option>
+          <option value="straighten">Straighten only (1 pass)</option>
+        </select>
+      </label>
       <label class="switch-control" title="Assume the ROI contains only a clean, perfectly aligned barcode">
         <span>Pure barcode</span><input id="pureToggle" type="checkbox"><i></i><b id="pureState">OFF</b>
       </label>
       <label class="switch-control" title="Enable extra inverted-polarity and downscaled search passes">
         <span>Try harder</span><input id="harderToggle" type="checkbox" checked><i></i><b id="harderState">ON</b>
       </label>
+      <button id="helpBtn" class="tool help-btn" type="button" title="What every measurement means">?</button>
+      {% if auth_on %}<button id="logoutBtn" class="tool" type="button" title="Sign out">Sign out</button>{% endif %}
     </div>
   </header>
 
   <main>
-    <section id="uploadCard" class="upload-card" tabindex="0">
-      <input id="fileInput" type="file" accept="image/*" hidden>
-      <div class="upload-icon">＋</div>
-      <div><strong>Drop an image or web image here</strong><p>or click to choose PNG, JPG, TIFF, or BMP</p></div>
-    </section>
-
+    <input id="fileInput" type="file" accept="image/*" hidden>
     <section class="workspace">
       <div class="viewer-panel">
         <div class="toolbar">
           <div class="tool-group">
+            <button id="openBtn" class="tool primary" title="Open an image (or drop one anywhere)">Open image</button>
             <button id="boxBtn" class="tool active" title="Box mode (B)"><span>□</span> Box <kbd>B</kbd></button>
             <button id="polygonBtn" class="tool" title="Polygon mode (P)"><span>◇</span> Polygon <kbd>P</kbd></button>
             <label class="format-control">Barcode type
               <select id="formatSelect">
                 {% for value, label in barcode_formats.items() %}
-                <option value="{{ value }}" {% if value == 'DataMatrix' %}selected{% endif %}>{{ label }}</option>
+                <option value="{{ value }}" {% if value == 'auto' %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
               </select>
             </label>
           </div>
           <div class="tool-group">
+            <button id="rerunBtn" class="tool primary" type="button" title="Run the selected region again with the current settings (barcode type, turns, try harder, pure barcode)" disabled>↻ Run again</button>
             <button id="fitBtn" class="tool" title="Fit image to panel">Fit image</button>
             <span id="zoomLabel" class="zoom-label">100%</span>
-            <button id="saveBtn" class="tool" title="Save successful latest run (S)">Save found <kbd>S</kbd></button>
-            <button id="downloadBtn" class="tool" title="Download all runs (D)">Download all <kbd>D</kbd></button>
-            <button id="resetBtn" class="tool danger" title="Reset (R)">Reset <kbd>R</kbd></button>
+            <button id="resetBtn" class="tool danger" title="Clear the regions on screen. They stay in History.">Clear <kbd>R</kbd></button>
           </div>
         </div>
         <div id="canvasShell" class="canvas-shell empty">
-          <canvas id="canvas"></canvas>
-          <div id="emptyState">Upload an image to begin</div>
-          <div id="working" class="working hidden"><div class="spinner"></div><b>Running barcode tests…</b><span>This can take a moment.</span></div>
+          <div id="stage" class="stage"><canvas id="canvas"></canvas><canvas id="overlay"></canvas></div>
+          <button id="emptyState" class="empty-state" type="button">
+            <span class="upload-icon">＋</span>
+            <strong>Drop an image here</strong>
+            <span>or click to choose PNG, JPG, TIFF or BMP. You can also drop an image from another browser tab.</span>
+          </button>
+          <div id="dropOverlay" class="drop-overlay"><b>Drop to load this image</b></div>
+          <div id="working" class="working hidden"><div class="spinner"></div><b id="workingText">Running barcode tests…</b><span>This can take a moment.</span></div>
         </div>
-        <p id="hint" class="hint">Box mode: drag tightly around a Data Matrix.</p>
+        <p id="hint" class="hint">Box mode: drag a box around the barcode, with a little white margin. Drop a new image anywhere to replace this one.</p>
       </div>
 
       <aside class="run-panel">
-        <div class="panel-title"><div><span class="eyebrow">SESSION</span><h2>Run stack</h2></div><span id="runCount" class="count">0</span></div>
-        <div id="runList" class="run-list"><p class="muted">Your analyzed regions will appear here.</p></div>
+        <div class="panel-tabs" role="tablist">
+          <button id="tabRegions" class="tab active" type="button" role="tab">This image <span id="runCount" class="count">0</span></button>
+          <button id="tabHistory" class="tab" type="button" role="tab">History <span id="historyCount" class="count">0</span></button>
+        </div>
+        <div id="runList" class="run-list"><p class="muted">Each region you draw appears here.</p></div>
+        <div id="historyList" class="run-list hidden"><p class="muted">Saved runs appear here, also after you close the app.</p></div>
       </aside>
     </section>
 
     <section id="results" class="results hidden">
       <div class="results-head">
-        <div><span class="eyebrow">ANALYSIS</span><h2 id="resultTitle">Run results</h2></div>
-        <div class="result-totals"><span class="success"><b id="successCount">0</b> successful attempts</span><span><b id="maxBarcodeCount">0</b> most barcodes in one attempt</span><span><b id="failureCount">0</b> failed</span><span><b id="runTime">0</b> ms total</span><span><b id="runMemory">0</b> MB RSS Δ</span></div>
-      </div>
-      <div class="table-wrap"><table id="matrix"></table></div>
-      <p class="metric-note">Prep time measures construction of that image variation. Cell time separates ZXing decoding from total variation cost (preprocess + rotate + decode). RSS deltas are approximate because Python and OpenCV reuse allocated process memory.</p>
-
-      <div class="detected-summary"><b>Formats detected in this run</b><div id="detectedFormats"></div></div>
-      <div class="filter-bar">
-        <label>Find steps<input id="stepFilter" type="search" placeholder="e.g. CLAHE sharpen 90"></label>
-        <label>Status<select id="statusFilter"><option value="all">All results</option><option value="success">Successful only</option><option value="failure">Failed only</option></select></label>
-        <label>Detected format<select id="detectedFormatFilter"><option value="all">All formats</option></select></label>
-        <label>Minimum barcodes<input id="minimumBarcodeFilter" type="number" min="0" step="1" value="0"></label>
-        <label>Successful sort<select id="successSort"><option value="count">Most barcodes, then fastest</option><option value="time">Fastest total time</option></select></label>
-        <button id="clearFiltersBtn" class="tool">Clear filters</button>
+        <div><span class="eyebrow">RESULT</span><h2 id="resultTitle">Region</h2></div>
+        <div class="results-actions"><p id="resultMeta" class="result-meta"></p><button id="exportBtn" class="tool primary" type="button" title="Open a one-page report you can print or save as PDF">Export report</button></div>
       </div>
 
-      <section class="attempt-section">
-        <div class="section-title"><h2>Successful detections</h2><span id="successBadge" class="badge good">0</span></div>
-        <div id="successGrid" class="attempt-grid"></div>
-      </section>
-      <section class="attempt-section failures">
-        <div class="section-title"><h2>Failed attempts</h2><span id="failureBadge" class="badge">0</span></div>
-        <div id="failureGrid" class="attempt-grid"></div>
-      </section>
+      <div id="verdict" class="verdict"></div>
+
+      <details class="section" id="libSection" open>
+        <summary><span>Library comparison</span><small id="libCompareSummary"></small></summary>
+        <div id="libCompare" class="section-body"></div>
+      </details>
+
+      <details class="section" id="measureSection">
+        <summary><span>Measurements and targets</span><small id="measureSummary"></small></summary>
+        <div id="measurements" class="section-body"></div>
+      </details>
+
+      <details class="section">
+        <summary><span>Image treatments that decoded</span><small id="treatmentSummary"></small></summary>
+        <div id="treatments" class="section-body"></div>
+      </details>
+
+      <details class="section" id="matrixSection">
+        <summary><span>Full test matrix</span><small>every treatment × rotation, with timings</small></summary>
+        <div class="section-body">
+          <div class="result-totals"><span class="success"><b id="successCount">0</b> successful attempts</span><span><b id="maxBarcodeCount">0</b> most barcodes in one attempt</span><span><b id="failureCount">0</b> failed</span><span><b id="runTime">0</b> ms total</span><span><b id="runMemory">0</b> MB RSS Δ</span></div>
+          <div class="table-wrap"><table id="matrix"></table></div>
+          <p class="metric-note">Prep time measures construction of that image variation. Cell time separates ZXing decoding from total variation cost (preprocess + rotate + decode). RSS deltas are approximate because Python and OpenCV reuse allocated process memory.</p>
+        </div>
+      </details>
+
+      <details class="section" id="attemptSection">
+        <summary><span>All attempts with images</span><small id="attemptSummary"></small></summary>
+        <div class="section-body">
+          <div class="detected-summary"><b>Formats detected in this run</b><div id="detectedFormats"></div></div>
+          <div class="filter-bar">
+            <label>Find steps<input id="stepFilter" type="search" placeholder="e.g. CLAHE sharpen 90"></label>
+            <label>Status<select id="statusFilter"><option value="all">All results</option><option value="success">Successful only</option><option value="failure">Failed only</option></select></label>
+            <label>Library<select id="libraryFilter"><option value="all">All libraries</option></select></label>
+            <label>Detected format<select id="detectedFormatFilter"><option value="all">All formats</option></select></label>
+            <label>Minimum barcodes<input id="minimumBarcodeFilter" type="number" min="0" step="1" value="0"></label>
+            <label>Successful sort<select id="successSort"><option value="count">Most barcodes, then fastest</option><option value="time">Fastest total time</option></select></label>
+            <button id="clearFiltersBtn" class="tool">Clear filters</button>
+          </div>
+          <section class="attempt-section">
+            <div class="section-title"><h3>Successful detections</h3><span id="successBadge" class="badge good">0</span><button id="dlSuccessBtn" class="tool small" type="button">Download all successful images</button></div>
+            <div id="successGrid" class="attempt-grid"></div>
+          </section>
+          <section class="attempt-section failures">
+            <div class="section-title"><h3>Failed attempts</h3><span id="failureBadge" class="badge">0</span><button id="dlFailedBtn" class="tool small" type="button">Download all failed images</button></div>
+            <div id="failureGrid" class="attempt-grid"></div>
+          </section>
+        </div>
+      </details>
     </section>
   </main>
   <dialog id="formatDialog" class="format-dialog">
@@ -100,8 +149,54 @@
       <button id="useFormatBtn" class="tool active">Use detected format</button>
     </div>
   </dialog>
+  <dialog id="standardDialog" class="format-dialog standard-dialog">
+    <div class="std-head">
+      <div><span class="eyebrow">STANDARDS</span><h2>What counts as good enough?</h2>
+      <p>Pick a standard to judge every region against, or make your own. Standards are saved on this computer and are still there when you reopen the app.</p></div>
+      <button id="stdClose" class="tool" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="std-body">
+      <div class="std-side">
+        <ul id="stdList" class="std-list"></ul>
+        <button id="stdNew" class="tool" type="button">＋ New standard</button>
+      </div>
+      <form id="standardForm" class="std-form">
+        <p id="stdAutoNote" class="muted hidden">Auto uses the targets for the detected code type. It can't be edited: duplicate it, or make a new standard.</p>
+        <div class="field-grid one">
+          <label class="field">Name<input id="stdName" type="text" maxlength="60" placeholder="e.g. ABPEL line 2, EAN-13 on cartons" required></label>
+          <label class="field">Notes<input id="stdNotes" type="text" maxlength="400" placeholder="What it is for, where the camera is, …"></label>
+        </div>
+        <h4>What the code should be</h4>
+        <div class="field-grid">
+          <label class="field">Code type
+            <select id="stdType">
+              <option value="any">Any code</option><option value="1d">Any 1D barcode</option><option value="2d">Any 2D code</option>
+              {% for value, label in barcode_formats.items() if value != 'auto' %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select></label>
+          <label class="field">Expected content (optional)<input id="stdText" type="text" placeholder="e.g. 0275463030325"><small>Set: passes only if it reads exactly this. Empty: passes if any code decodes.</small></label>
+        </div>
+        <h4>How good the image must be</h4>
+        <div class="field-grid">
+          <label class="field">Min pixels per module<input id="stdPpm" type="number" step="0.1" min="0.5" required><small>How big one bar or square is on screen. Job 13 options: 3.0 / 2.0 / 1.6</small></label>
+          <label class="field">Max blur sigma (px)<input id="stdSigma" type="number" step="0.05" min="0.1" required><small>Lower is sharper. Job 13 options: 1.2 / 0.9 / 0.6</small></label>
+          <label class="field">Min contrast (%)<input id="stdContrast" type="number" step="1" min="0" max="100" required><small>Dark vs light difference. Usual: 40</small></label>
+          <label class="field">Min white level (0–255)<input id="stdWhite" type="number" step="1" min="0" max="255" required><small>How bright the white label is. Usual: 170</small></label>
+          <label class="field">Min narrow-space contrast (%)<input id="stdNarrow" type="number" step="1" min="0" max="100" required><small>Thin gaps between bars. Usual: 50</small></label>
+          <label class="field">Min quiet zone (modules, 1D)<input id="stdQuiet" type="number" step="1" min="0"><small>White margin each side. EAN: 7</small></label>
+        </div>
+      </form>
+    </div>
+    <div class="dialog-actions std-actions">
+      <button id="stdDelete" class="tool danger" type="button">Delete</button>
+      <button id="stdDuplicate" class="tool" type="button">Duplicate</button>
+      <span class="grow"></span>
+      <button id="stdSave" class="tool" type="button">Save</button>
+      <button id="stdUse" class="tool primary" type="button">Save and use</button>
+    </div>
+  </dialog>
+  {% include "help.html" %}
   <div id="toast" class="toast"></div>
-  <script>window.EXPECTED_VALUE = {{ expected_value|tojson }};</script>
+  <script nonce="{{ csp_nonce }}">window.EXPECTED_VALUE = {{ expected_value|tojson }};</script>
   <script src="/static/app.js"></script>
 </body>
 </html>

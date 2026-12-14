@@ -100,9 +100,14 @@ Expanding the card reveals decoded text and raw bytes, the complete reader confi
 
 ## 7. Saving and comparing runs
 
-- Press `S` to download successful cutouts from the latest ROI run.
-- Press `D` to download every generated cutout from all current runs.
-- Press `R` to clear the run stack and server-side artifacts.
+- Every attempt image has its own **Download image** button, and the successful and failed groups each
+  have a **Download all** button that saves a zip.
+- **↻ Run again** (above the image) re-runs the selected box with the current settings; each run is kept
+  under its region and in **History**, which survives restarts.
+- Press `R` (or **Clear**) to clear the regions from the screen; they stay in History.
+- **Libraries** at the top picks which decoder libraries run. Each one gets the same treatments and turns,
+  and the **Library comparison** table shows tests passed, whether the untouched image was read, and
+  decode times side by side.
 
 For a fair comparison, keep the source image, ROI, machine load, dependency versions, and reader settings constant. Repeat important measurements outside the UI before using small timing differences to make production decisions.
 

@@ -1,0 +1,10 @@
+.venv
+.web_data
+.backup
+.scannerwork
+__pycache__
+*.pdf
+*.md
+start.sh
+Dockerfile
+.dockerignore

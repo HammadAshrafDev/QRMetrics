@@ -1,0 +1,34 @@
+name: New decoder library
+description: Propose another barcode library to compare.
+labels: [enhancement, decoder]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Library
+      placeholder: e.g. Dynamsoft, ZXing (Java), BoofCV
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Project page
+    validations:
+      required: true
+  - type: input
+    id: license
+    attributes:
+      label: License
+      description: QRMetrics only bundles free, open-source libraries.
+    validations:
+      required: true
+  - type: textarea
+    id: formats
+    attributes:
+      label: Formats it reads, and how to install it from Python
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why compare it?

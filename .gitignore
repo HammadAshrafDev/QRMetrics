@@ -35,6 +35,11 @@ cutouts/
 !HOW_IT_WORKS.md
 !CONTRIBUTING.md
 !CODE_OF_CONDUCT.md
+!SECURITY.md
+!MAINTAINERS.md
+!CHANGELOG.md
+!DEPLOY.md
+!.github/**/*.md
 
 # Local, uncurated test images at the repository root
 /image*.png
@@ -60,3 +65,8 @@ Thumbs.db
 *.log
 *.tmp
 *.bak
+
+# Local backups, scanner output and exported reports
+.backup/
+.scannerwork/
+*.pdf

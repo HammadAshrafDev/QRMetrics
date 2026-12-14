@@ -260,11 +260,18 @@ def read_barcodes(
         is_pure=is_pure,
     )
     if all_types:
-        return list(zxingcpp.read_barcodes(image, **options))
+        return valid_results(zxingcpp.read_barcodes(image, **options))
     selected = barcode_format or zxingcpp.BarcodeFormat.DataMatrix
     if isinstance(selected, str):
         selected = getattr(zxingcpp.BarcodeFormat, selected)
-    return list(zxingcpp.read_barcodes(image, formats=selected, **options))
+    return valid_results(zxingcpp.read_barcodes(image, formats=selected, **options))
+
+
+def valid_results(results):
+    """Keep only real decodes. With is_pure on, zxing-cpp 3.x returns an empty placeholder
+    (format None, valid False) for every image, which must not count as a success."""
+    return [r for r in results if getattr(r, "valid", True) and r.text is not None
+            and str(r.format) not in ("None", "", "BarcodeFormat.None")]
 
 
 def result_mark(results):

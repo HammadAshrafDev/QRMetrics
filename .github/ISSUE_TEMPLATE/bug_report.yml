@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in QRMetrics does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please don't attach confidential images, customer data or credentials.
+        If the bug is a security problem, report it privately instead (see SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open image …
+        2. Draw a box around …
+        3. Libraries: ZXing-C++ + ZBar, Turns: 4 rotations, Try harder on
+        4. See …
+    validations:
+      required: true
+  - type: textarea
+    id: image
+    attributes:
+      label: Test image (optional)
+      description: An image you made yourself or are allowed to share, or a description of it (code type, size, blur).
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: e.g. 0.4.0 or a1b2c3d
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: e.g. Ubuntu 24.04, Python 3.12, Chrome 140, local or Docker
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server log or browser console output
+      render: text

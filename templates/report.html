@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barcode report · {{ r.filename or 'image' }} · region {{ region_no }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap">
+<style>
+:root{--ink:#141a23;--muted:#5a6575;--line:#d8dee7;--soft:#f4f6f9;--accent:#1f5fd1;--good:#1a7f4b;--good-soft:#e3f4ea;--warn:#b45d00;--warn-soft:#fdf0e1;--bad:#c0342b;--bad-soft:#fbe9e7;--info:#5a6575}
+*{box-sizing:border-box}
+body{margin:0;background:#e9edf2;color:var(--ink);font:13px/1.45 "Atkinson Hyperlegible Next",system-ui,sans-serif}
+.page{width:210mm;min-height:297mm;margin:16px auto;background:#fff;padding:11mm 13mm 8mm;box-shadow:0 4px 24px rgba(0,0,0,.12)}
+.mono{font-family:"DM Mono",ui-monospace,monospace}
+header{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid var(--ink);padding-bottom:8px}
+header h1{margin:0;font-size:22px;letter-spacing:-.3px}
+.eyebrow{font-size:10px;font-weight:700;letter-spacing:1.4px;color:var(--accent)}
+.meta{text-align:right;color:var(--muted);font-size:11px}
+.verdict{display:flex;gap:14px;margin-top:10px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);border-left:6px solid var(--info)}
+.verdict.good{border-left-color:var(--good);background:var(--good-soft)}.verdict.warn{border-left-color:var(--warn);background:var(--warn-soft)}.verdict.bad{border-left-color:var(--bad);background:var(--bad-soft)}
+.badge{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:20px;background:var(--info)}
+.good .badge{background:var(--good)}.warn .badge{background:var(--warn)}.bad .badge{background:var(--bad)}
+.verdict h2{margin:0;font-size:20px}.verdict p{margin:3px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 8px;font-size:11px}
+.chip b{font-weight:700}
+.grid{display:grid;grid-template-columns:62mm 1fr;gap:10px;margin-top:10px}
+.crop{border:1px solid var(--line);border-radius:8px;background:var(--soft);display:flex;align-items:center;justify-content:center;padding:6px;height:40mm}
+.crop img{max-width:100%;max-height:100%;image-rendering:pixelated}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.kpi span{display:block;font-size:10px;font-weight:700;letter-spacing:.6px;color:var(--muted);text-transform:uppercase}
+.kpi b{font-size:18px}.kpi small{display:block;color:var(--muted);font-size:10.5px}
+h3{font-size:12px;margin:11px 0 4px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;font-size:10.5px;color:var(--muted);font-weight:700;border-bottom:1px solid var(--ink);padding:4px 6px}
+td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.st{font-weight:800;white-space:nowrap}
+.s-good{color:var(--good)}.s-warn{color:var(--warn)}.s-bad{color:var(--bad)}.s-info{color:var(--info)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tests{display:flex;gap:10px;align-items:center}
+.big{font-size:26px;font-weight:700}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--accent)}
+ul{margin:2px 0 0;padding-left:18px;font-size:12px}li{margin:1px 0}
+.note{color:var(--muted);font-size:10.5px;margin-top:12px;border-top:1px solid var(--line);padding-top:6px}
+.actions{position:fixed;top:12px;right:12px;display:flex;gap:8px}
+.actions button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:10px 14px;background:var(--accent);color:#fff;cursor:pointer}
+.actions button.secondary{background:#fff;color:var(--ink);border:1px solid var(--line)}
+@page{size:A4;margin:0}
+@media print{body{background:#fff;font-size:12.5px}.page{margin:0;box-shadow:none;width:auto;min-height:0;padding:8mm 11mm 4mm}.actions{display:none}.crop{height:36mm}}
+@media screen and (max-width:820px){.page{width:auto;margin:0;padding:16px}.grid,.two{grid-template-columns:1fr}}
+.libs{width:100%;font-size:11px;margin:4px 0 6px}.libs td,.libs th{padding:1px 4px}
+</style>
+</head>
+<body>
+<div class="actions"><button id="printBtn">Print / save as PDF</button><button class="secondary" id="saveHtmlBtn">Download HTML</button></div>
+<main class="page">
+  <header>
+    <div><div class="eyebrow">QRMETRICS · BARCODE QUALITY REPORT</div><h1>{{ r.filename or 'Image' }} · region {{ region_no }}</h1></div>
+    <div class="meta">{{ r.created.strftime('%d %b %Y, %H:%M') }}<br>Settings: {{ settings }}<br>Region {{ r.kind }} {{ r.description }}</div>
+  </header>
+
+  <section class="verdict {{ v.status }}">
+    <div class="badge">{{ {'good':'✓','warn':'!','bad':'✕'}[v.status] }}</div>
+    <div>
+      <h2>{{ v.title }}{% if v.meets_standard %} · meets the standard{% else %} · below the standard{% endif %}</h2>
+      <p>{{ v.reason }}</p>
+      <div class="chips">
+        {% for d in r.decoded_values[:3] %}<span class="chip">{{ d.format }}: <b class="mono">{{ d.text }}</b>{% if not r.summary.raw_success %} (read only after processing: check it){% endif %}</span>{% else %}<span class="chip">No value decoded</span>{% endfor %}
+        <span class="chip">Standard: <b>{{ v.target_set }}</b></span>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid">
+    <div class="crop">{% if roi_png %}<img alt="The analysed region" src="data:image/png;base64,{{ roi_png }}">{% endif %}</div>
+    <div class="kpis">
+      <div class="kpi"><span>Pixels per module</span><b class="mono">{{ '%.2f'|format(q.ppm) if q.ppm is not none else '–' }}</b><small>{{ q.method.ppm if q.method }}</small></div>
+      <div class="kpi"><span>Blur sigma</span><b class="mono">{{ '%.2f px'|format(q.sigma) if q.sigma is not none else '–' }}</b><small>{% if q.edge_width_px %}edge width {{ '%.1f'|format(q.edge_width_px) }} px (10–90%){% endif %}</small></div>
+      <div class="kpi"><span>Contrast</span><b class="mono">{{ '%.0f%%'|format((q.contrast or 0) * 100) }}</b><small>dark {{ q.dark_level }}, white {{ q.white_level }} of 255</small></div>
+      <div class="kpi"><span>Symbology</span><b>{{ q.format or ('1D barcode' if q.kind == '1d' else '2D code') }}</b><small>{% if q.width_px %}{{ q.width_px }} px wide · {% endif %}rotation {{ q.rotation_deg }}°</small></div>
+    </div>
+  </div>
+
+  <h3>Gap to the standard</h3>
+  <table>
+    <thead><tr><th>Check</th><th>Measured</th><th>Standard</th><th>Gap</th><th>Result</th></tr></thead>
+    <tbody>
+    {% for c in gaps %}
+      <tr><td><b>{{ c.label }}</b> <span style="color:var(--muted);font-size:11px">{{ c.explain }}</span></td>
+          <td class="mono">{{ c.value }}</td><td>{{ c.need or '–' }}</td>
+          <td class="mono {{ 's-bad' if c.gap is not none and c.gap < 0 else '' }}">{{ c.gap_text or '–' }}</td>
+          <td class="st s-{{ c.status }}">{{ {'good':'PASS','warn':'MARGINAL','bad':'FAIL','info':'INFO'}[c.status] }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="two">
+    <div>
+      <h3>What we tried</h3>
+      <div class="tests"><span class="big">{{ r.success_count }} / {{ r.total }}</span><span>decode tests passed<br><span style="color:var(--muted)">{{ r.stage_count }} image treatments × {{ rot_text }}{% if r.libraries|length > 1 %} × {{ r.libraries|length }} libraries{% endif %}</span></span></div>
+      {% if r.libraries|length > 1 %}<table class="libs"><tr><th>Library</th><th>Passed</th><th>Original</th><th>Median</th></tr>
+      {% for l in r.libraries %}<tr><td>{{ l.label }}</td><td class="mono">{{ l.passed }}/{{ l.tests }}</td><td>{{ 'read' if l.raw else '–' }}</td><td class="mono">{{ '%.1f'|format(l.median_ms) }} ms</td></tr>{% endfor %}</table>{% endif %}
+      <div class="bar"><i style="width: {{ (r.success_count / r.total * 100) if r.total else 0 }}%"></i></div>
+      <p style="margin:8px 0 0">Original image: <b>{{ 'decoded' if r.summary.raw_success else 'did not decode' }}</b>.
+      {% if r.working %}{{ r.working|length }} of {{ r.stage_count }} treatments decoded it; fastest: {{ r.working[:3]|map(attribute='name')|join(', ') }}{% if r.working|length > 3 %}, …{% endif %}.{% else %}None of the image treatments decoded it, which means the detail is missing from the image itself.{% endif %}</p>
+    </div>
+    <div>
+      <h3>Targets</h3>
+      {% if v.targets %}
+      <table>
+        <thead><tr><th>Target</th><th>px/module</th><th>Blur σ</th><th></th></tr></thead>
+        <tbody>{% for t in v.targets %}<tr><td><b>{{ t.name }}</b>{% if t.name == 'Standard' %} ({{ t.label }}){% endif %}</td><td class="mono {{ '' if t.ppm_ok else 's-bad' }}">≥ {{ t.min_ppm }}</td><td class="mono {{ '' if t.sigma_ok else 's-bad' }}">≤ {{ t.max_sigma }}</td><td class="st {{ 's-good' if t.pass else 's-bad' }}">{{ 'PASS' if t.pass else 'FAIL' }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% else %}<p>Not available: module size or blur could not be measured.</p>{% endif %}
+    </div>
+  </div>
+
+  {% if v.fixes %}
+  <h3>What to change</h3>
+  <ul>{% for f in v.fixes %}<li>{{ f }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  <p class="note"><b>How it was judged.</b> {{ v.rules.pass if v.rules else "" }} {{ v.rules.meets if v.rules else "" }} {{ v.rules.title if v.rules else "" }} A module is the narrowest bar or space (EAN-13 is 95 modules wide). Blur sigma is the Gaussian blur in pixels; the 10–90% edge width is 2.563 × sigma. Narrow-space contrast below 50% means thin gaps fall under the black/white threshold and bars merge. 1D targets come from the Job 13 simulation (EAN-13, zxing-cpp 2.3); QR and Data Matrix targets from a QRMetrics simulation (zxing-cpp 3.1). Decode tests use {{ (r.libraries|map(attribute='label')|join(', ')) if r.libraries else 'zxing-cpp' }} on the region in {{ r.stage_count }} treatments × {{ rot_text }}.</p>
+</main>
+<script nonce="{{ csp_nonce }}">
+document.getElementById('printBtn').addEventListener('click', () => window.print());
+document.getElementById('saveHtmlBtn').addEventListener('click', () => saveHtml());
+function saveHtml(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!doctype html>\n'+document.documentElement.outerHTML],{type:'text/html'}));a.download=document.title.replace(/[^\w.-]+/g,'_')+'.html';a.click();}
+</script>
+</body>
+</html>

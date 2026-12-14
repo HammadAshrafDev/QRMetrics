@@ -1,0 +1,113 @@
+<dialog id="helpDialog" class="format-dialog help-dialog">
+  <div class="std-head">
+    <div><span class="eyebrow">HELP</span><h2>How to read QRMetrics</h2>
+    <p>Each region gets a verdict, a list of checks, and the decode tests behind it. This page explains each one in plain words.</p></div>
+    <button id="helpClose" class="tool" type="button" aria-label="Close">✕</button>
+  </div>
+  <nav class="help-nav">
+    <a href="#h-verdict">Verdict</a><a href="#h-module">Module size</a><a href="#h-blur">Blur</a><a href="#h-contrast">Contrast and light</a>
+    <a href="#h-narrow">Narrow spaces</a><a href="#h-quiet">Quiet zone</a><a href="#h-other">Glare, rotation, type</a>
+    <a href="#h-tests">Decode tests</a><a href="#h-standard">Standards</a><a href="#h-report">Report</a>
+  </nav>
+  <div class="help-body">
+
+    <section id="h-verdict">
+      <h3>1. The verdict</h3>
+      <div class="help-cards">
+        <div class="hc good"><b>✓ Decodes</b><span>The original region reads as it is. This is what the line camera needs.</span></div>
+        <div class="hc warn"><b>! Decodes only after image processing</b><span>It only reads after we change the image, for example by sharpening or thresholding. On the line this will fail some of the time. Check the value it read.</span></div>
+        <div class="hc bad"><b>✕ Does not decode</b><span>None of the tests could read it. The checks below say why.</span></div>
+      </div>
+      <p><b>Meets / below the standard</b> is a separate question. A code can decode and still be below the standard: it works today but has no safety margin.</p>
+      <p>Every check has a result: <span class="tag good">PASS</span> good, <span class="tag warn">MARGINAL</span> close to the limit, <span class="tag bad">FAIL</span> outside the standard, <span class="tag info">INFO</span> shown for reference only.</p>
+    </section>
+
+    <section id="h-module">
+      <h3>2. Module size (pixels per module)</h3>
+      <div class="help-row">
+        <svg viewBox="0 0 220 70" class="help-fig" aria-hidden="true">
+          <g fill="currentColor"><rect x="10" y="8" width="8" height="40"/><rect x="26" y="8" width="16" height="40"/><rect x="50" y="8" width="8" height="40"/><rect x="66" y="8" width="24" height="40"/></g>
+          <line x1="10" y1="56" x2="18" y2="56" stroke="var(--accent)" stroke-width="2"/><text x="6" y="68" font-size="9" fill="#4b5768">1 module</text>
+          <g fill="currentColor" opacity=".9"><rect x="120" y="8" width="3" height="40"/><rect x="126" y="8" width="6" height="40"/><rect x="135" y="8" width="3" height="40"/><rect x="141" y="8" width="9" height="40"/></g>
+          <text x="112" y="68" font-size="9" fill="#4b5768">too few pixels: bars merge</text>
+        </svg>
+        <div>
+          <p>A <b>module</b> is the thinnest bar or space in a barcode, or one small square in a QR or Data Matrix code. <b>Pixels per module</b> is how many camera pixels cover one module.</p>
+          <p><b>Good:</b> 3 or more. <b>Tight:</b> 2 to 3, which needs a sharp image. <b>Too small:</b> under about 1.6, where the decoder can't separate the bars.</p>
+          <p><b>To fix it:</b> move the camera closer, zoom in, or use a higher resolution.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="h-blur">
+      <h3>3. Sharpness (blur sigma and edge width)</h3>
+      <div class="help-row">
+        <svg viewBox="0 0 220 70" class="help-fig" aria-hidden="true">
+          <defs><linearGradient id="hg" x1="0" x2="1"><stop offset="0" stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+          <rect x="10" y="8" width="40" height="40" fill="currentColor"/><text x="10" y="64" font-size="9" fill="#4b5768">sharp edge</text>
+          <rect x="110" y="8" width="30" height="40" fill="currentColor"/><rect x="140" y="8" width="30" height="40" fill="url(#hg)"/><text x="110" y="64" font-size="9" fill="#4b5768">blurred edge (wide)</text>
+        </svg>
+        <div>
+          <p><b>Blur sigma</b> is how far each edge is smeared, in pixels. <b>Edge width</b> is the same thing measured as the distance from 10% to 90% of the way from dark to light. It is always about 2.56 × sigma.</p>
+          <p>What counts as too blurry depends on module size: small modules need a sharper image. Job 13 options: 3 px with σ ≤ 1.2, 2 px with σ ≤ 0.9, or 1.6 px with σ ≤ 0.6.</p>
+          <p><b>To fix it:</b> refocus, use a shorter exposure to stop motion blur, and avoid heavy video compression.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="h-contrast">
+      <h3>4. Contrast and lighting</h3>
+      <p><b>Contrast</b> is the difference between the dark bars and the white background, as a percentage of the full range. Under 40% leaves the decoder little margin.</p>
+      <p><b>Lighting (white level)</b> is how bright the white label looks, from 0 (black) to 255 (pure white). It should sit around 180–230. In Job 13 it was about 125–130: the image was too dark, which also cost contrast.</p>
+      <p><b>To fix it:</b> add even light. Don't let the whites saturate at 255.</p>
+    </section>
+
+    <section id="h-narrow">
+      <h3>5. Narrow spaces (1D) and single modules (2D)</h3>
+      <p>This check looks at the thinnest white gaps between bars. If blur fills them in, they turn grey. Once a gap drops below about <b>50% of full contrast</b>, the decoder sees it as dark and two bars merge into one.</p>
+      <p>The <b>weakest</b> value is the worst gap in the code. The <b>median</b> is a typical gap. For 2D codes this check is shown for reference only.</p>
+    </section>
+
+    <section id="h-quiet">
+      <h3>6. Quiet zone</h3>
+      <p>A barcode needs an empty white margin on each side so the decoder can find where it starts. It is counted in modules: EAN-13 needs 7 on the left and right. If your box ends too close to the bars, the check says so: draw the box a little wider.</p>
+    </section>
+
+    <section id="h-other">
+      <h3>7. Glare, rotation and code type</h3>
+      <p><b>Glare</b> is the share of pixels at pure white (255). Reflections wipe out modules. More than 2% is a warning.</p>
+      <p><b>Rotation</b> is how far the code is tilted in the image. Small tilts are fine. <b>Straighten only</b> uses this angle to turn the region upright before decoding.</p>
+      <p><b>Read / Content</b> decides the pass. If your standard has an <b>expected content</b>, it passes only when the code reads exactly that value. If it is left empty, it passes when any code is found and decoded. <b>Code type</b> appears when your standard names a type, and checks that the code is that type (for example EAN-13).</p>
+    </section>
+
+    <section id="h-tests">
+      <h3>8. Decode tests</h3>
+      <p>Each region goes through about 30 <b>image treatments</b>, such as the raw image, a tighter crop, thresholds, sharpening and contrast boost. Each treatment is tried at <b>4 rotations</b> (0, 90, 180 and 270°), or once if you choose <b>Straighten only</b>. That gives up to 120 tests. Results are always counted as "X of N passed".</p>
+      <ul>
+        <li><b>Libraries:</b> pick one or more decoder libraries at the top. Each one gets the same treatments and turns, and the <b>Library comparison</b> table shows how many tests each passed, whether it read the untouched image, and how fast it was. The verdict counts a read from any chosen library.</li>
+        <li><b>Barcode type:</b> Auto searches every type. Choosing the type is faster and more strict.</li>
+        <li><b>Try harder:</b> also tries an inverted image and smaller sizes. It's slower but finds more.</li>
+        <li><b>Pure barcode:</b> assumes the box holds only a clean, straight code. Use it for synthetic test images only.</li>
+        <li><b>Run again</b> (above the image): runs the selected box again with the settings currently chosen at the top. Every run is kept, so you can compare them under the region in the side panel.</li>
+      </ul>
+      <p>If only the heavy treatments work, the camera image is marginal. Processing can't add back detail the camera never captured.</p>
+    </section>
+
+    <section id="h-standard">
+      <h3>9. Standards</h3>
+      <p>A standard is your definition of "good enough". <b>Auto</b> uses the targets for the code type it detects. The <b>Job 13 A/B/C</b> options come from the ABPEL investigation. You can also make your own: give it a name, the code type and content you expect, and the minimum image quality. Standards are saved on this computer. Changing the standard re-judges the regions on screen without decoding them again.</p>
+    </section>
+
+    <section id="h-report">
+      <h3>10. The one-page report</h3>
+      <p><b>Export report</b> makes a single A4 page for the selected run. It has:</p>
+      <ul>
+        <li>the verdict and the region that was analysed</li>
+        <li>a <b>Gap to the standard</b> table: what was measured, what the standard asks for, and how far off it is. "+0.20 px margin" means it passes with room to spare. "0.80 px short (27% below)" means it fails by that much.</li>
+        <li><b>What we tried</b>: how many decode tests passed and which treatments worked</li>
+        <li>the targets table and what to change on site</li>
+      </ul>
+      <p>Print it, save it as PDF, or download it as HTML to attach to a ticket.</p>
+    </section>
+  </div>
+</dialog>

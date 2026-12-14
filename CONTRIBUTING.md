@@ -9,8 +9,7 @@ Thank you for helping make barcode benchmarks more useful and reproducible.
   virtual environments, or secrets.
 - Use only test images that you created or are licensed to redistribute, and document
   their source.
-- Preserve the existing keyboard controls and simple local setup unless a change has a
-  clear migration path.
+- Preserve the simple local setup (`./start.sh`, no login) unless a change has a clear migration path.
 
 For a substantial feature or new decoder backend, discuss the design before investing
 in a large implementation.
@@ -27,16 +26,19 @@ python app.py
 Open `http://127.0.0.1:5000` and test the affected workflow with both a successful and
 failed barcode image.
 
-## Adding a decoder backend
+## Adding a decoder library
 
-ZXing-C++ is the only v1 backend. New backends should:
+Decoder libraries live in `decoders.py`. Each one is a small class with:
 
-1. Accept the same preprocessed image and ROI used by other engines.
-2. Return normalized text/raw bytes, format, position, and success information.
-3. Keep backend-specific flags explicit rather than mapping unlike options silently.
-4. Separate preprocessing, data-transfer, detection, and decode timing where possible.
-5. Report unsupported formats and unavailable native dependencies clearly.
-6. Include tests and update the README support table.
+1. `key`, `label`, `url`, `license`, and `formats` (the set of format keys it can read, or `None` for all).
+2. `load()`, which imports the library and raises if it or its system library is missing. The library
+   then shows as "not installed" instead of breaking the app.
+3. `decode(image, format_key, **options)`, which returns plain dicts made with `result(...)`.
+
+Add the class to `ALL`, add the package to `requirements.txt` and `requirements-server.txt`, add any
+system package to the `Dockerfile` and the CI workflow, and extend `tests/test_app.py`. Only free,
+open-source libraries are bundled. Keep library-specific options explicit: Try harder and Pure barcode
+only apply to ZXing-C++, and the UI says so.
 
 ## Benchmark integrity
 
@@ -51,7 +53,7 @@ ZXing-C++ is the only v1 backend. New backends should:
 
 1. Create a branch from `main`.
 2. Make the smallest coherent change.
-3. Run `python -m py_compile app.py barcode_bbox_tester.py`.
+3. Run `python -m pytest`.
 4. Exercise the changed browser or OpenCV workflow.
 5. Update documentation when behavior or setup changes.
 6. Open a pull request describing the problem, approach, verification, and any benchmark

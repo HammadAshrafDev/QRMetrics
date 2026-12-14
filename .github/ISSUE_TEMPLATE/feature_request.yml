@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest an idea or improvement for QRMetrics.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation, for example "I can't tell whether a failure is caused by blur or by glare".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have considered
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Measurements and verdict
+        - Decoder libraries
+        - Standards
+        - Report export
+        - User interface
+        - Hosting and security
+        - Other
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I'd like to work on this myself.
